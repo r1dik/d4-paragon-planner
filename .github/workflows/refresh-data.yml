@@ -1,0 +1,34 @@
+name: Refresh game data
+# Once a week, and on demand, rebuild the Paragon data from the latest game files
+# (DiabloTools/d4data). If anything changed, commit it, and GitHub Pages republishes the app.
+on:
+  schedule:
+    - cron: '17 9 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the game data files
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/DiabloTools/d4data.git ../d4data
+          cd ../d4data
+          git sparse-checkout set --no-cone \
+            /buildVersion.txt /json/base/meta/Global/ /json/base/meta/PlayerClass/ \
+            /json/base/meta/ParagonBoard/ /json/base/meta/ParagonNode/ /json/base/meta/ParagonGlyph/ \
+            /json/base/meta/ParagonGlyphAffix/ /json/base/meta/ParagonThreshold/ '/json/base/meta/Power/*aragon*' \
+            /json/base/meta/GameBalance/ /json/enUS_Text/meta/StringList/
+      - name: Rebuild the planner data
+        run: python3 -I scripts/extract.py ../d4data data
+      - name: Commit if the data changed
+        run: |
+          if git diff --quiet -- data; then echo "No change"; exit 0; fi
+          sed -i "s/const VERSION = '[^']*';/const VERSION = '$(date +%s)';/" sw.js
+          git config user.name "paragon-data-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data sw.js
+          git commit -m "Refresh Paragon data to game build $(cat ../d4data/buildVersion.txt)"
+          git push

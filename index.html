@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paragon planner</title>
+<meta name="claude:search" content="An interactive Diablo 4 Paragon board planner for Season 16 that scores every node for damage and toughness and gives a point by point pick order for all eight classes. You pick a class, element, skills and how much to favour offense or defense, and it shows which boards, legendary nodes and glyphs to head for and what to take next at your Paragon level. Dark board map with glowing nodes, like a build planner or talent calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120d0c;--panel:#1d1614;--panel2:#261d1a;--line:#3a2d28;--ink:#ecdfcb;--mute:#a8998a;--red:#d1352a;--red2:#8e1c15;--bone:#e9dcc4;
+--n:#6d635b;--m:#4f86e0;--r:#e8c44f;--l:#ef7f26;--s:#a76ae0;--g:#d8cfbf;--take:#ecdfcb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,5vw,48px);color:var(--bone)}
+h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
+h3{font-size:18px;margin-bottom:6px}
+a{color:#f08a7f}
+header{background:linear-gradient(180deg,#2a0f0c,var(--bg));border-bottom:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding-top:22px;padding-bottom:16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between}
+.sub{color:var(--mute);margin:6px 0 0}
+.badge{display:inline-block;background:var(--red2);color:#fff;border-radius:4px;padding:2px 8px;font-size:14px}
+main .wrap{padding-top:18px;padding-bottom:40px}
+.hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+select,input[type=number]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+button{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button[aria-pressed=true]{background:var(--bone);color:#1a1210}
+:focus-visible{outline:2px solid #f3b04a;outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;min-height:34px;padding:4px 10px;border-radius:999px}
+.split{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.mapcard{padding:10px;display:flex;flex-direction:column;gap:10px}
+.maptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#mapbox{overflow:auto;max-height:66vh;border-radius:8px;background:#0c0908;border:1px solid var(--line)}
+#map{display:block}
+#map .cell{cursor:pointer}
+#map .pick{fill:#fff;stroke:#0c0908;stroke-width:3px;paint-order:stroke;font-family:'Alegreya Sans',sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.next{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.next li{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:baseline;background:var(--panel2);border-radius:6px;padding:7px 10px}
+.next b{color:var(--bone)}
+.num{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.gain{font-size:13px;color:var(--mute);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--panel2);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:Cinzel,serif;font-size:28px;color:var(--bone);line-height:1.1}
+.stat span{font-size:14px;color:var(--mute)}
+section{margin-top:28px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.bcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.bcard .k{font-size:13px;color:var(--mute)}
+.bcard p{margin:0;font-size:15px}
+.leg{color:var(--l);font-weight:700}
+.gly{color:var(--s);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;font-size:14px}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-top:12px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.adv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 14px}
+.note{font-size:14px;color:var(--mute)}
+.est{color:#f3b04a;font-size:13px}
+.pw{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.pw p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+#busy{color:#f3b04a;font-size:14px;min-height:20px}
+ul.plain{margin:6px 0;padding-left:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.pw{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d0c">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+<header><div class="wrap">
+  <div>
+    <h1>Paragon planner</h1>
+    <p class="sub">Damage and toughness scoring for every Paragon node, with a pick order as you level.</p>
+  </div>
+  <div><span class="badge">Season 16 · patch 3.3.0</span></div>
+</div></header>
+<main><div class="wrap">
+  <div class="hero">
+    <div class="card" id="controls">
+      <label for="cls">Class</label>
+      <select id="cls"></select>
+      <label for="buildSel">Build <span class="num">(S and A tier for Season 16)</span></label>
+      <select id="buildSel"></select>
+      <p class="note" id="presetNote"></p>
+      <div class="row2">
+        <div><label for="element">Main damage type</label><select id="element"></select></div>
+        <div><label for="range">Fighting range</label><select id="range"><option value="melee">Melee</option><option value="ranged">Ranged</option></select></div>
+      </div>
+      <label>Skills and keywords your build uses</label>
+      <div class="chips" id="tags"></div>
+      <div id="weaponsBox" hidden><label>Weapons you use</label><div class="chips" id="weapons"></div></div>
+      <label for="wOff">Focus</label>
+      <input type="range" id="wOff" min="0" max="100" step="5">
+      <div class="split"><span>Toughness</span><span id="wOffTxt"></span><span>Damage</span></div>
+      <div class="row2">
+        <div><label for="plevel">Paragon level</label><input type="number" id="plevel" min="0" max="300" inputmode="numeric"></div>
+        <div><label for="spts">Season rank points</label><input type="number" id="spts" min="0" max="42" inputmode="numeric"></div>
+      </div>
+      <label for="glevel">Glyph level (all glyphs)</label>
+      <input type="number" id="glevel" min="1" max="150" inputmode="numeric">
+      <p class="note" id="glyphNote"></p>
+    </div>
+    <div class="card mapcard">
+      <div class="maptools">
+        <h3 style="margin:0">Your next picks</h3>
+        <div id="busy" role="status"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <ol class="next" id="next"></ol>
+      <div class="maptools">
+        <div class="legend">
+          <span><i style="background:var(--n)"></i>Normal</span><span><i style="background:var(--m)"></i>Magic</span><span><i style="background:var(--r)"></i>Rare</span><span><i style="background:var(--l)"></i>Legendary</span><span><i style="background:var(--s)"></i>Glyph socket</span><span><i style="background:var(--g)"></i>Gate</span><span><i style="background:none;border:2px solid var(--red)"></i>Next picks</span><span>Numbers show the order to take each node</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+          <button id="editBtn" aria-pressed="false">Mark my board</button>
+        </div>
+      </div>
+      <p class="note" id="editNote" hidden>Tap the nodes you already have, then press Re-plan. The plan then starts from your real board. <button id="replan" class="primary">Re-plan</button> <button id="clearMine">Clear marks</button></p>
+      <div id="mapbox"><svg id="map" role="img" aria-label="Paragon boards with the planned path"></svg></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Where you are heading</h2>
+    <p class="note">Boards and glyphs picked for your settings. Change any of them and the pick order follows.</p>
+    <div class="grid3" id="setup"></div>
+  </section>
+
+  <section>
+    <h2>Full pick order</h2>
+    <p class="note">Each row is one goal. The points before it are the path that gets you there. Gains are against your character with no Paragon points.</p>
+    <div class="scroll"><table class="stack" id="order"><thead><tr><th>Points</th><th>Board</th><th>Goal</th><th>Damage</th><th>Toughness</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Legendary and glyph powers</h2>
+    <p class="note">How often each power is active in your fights. The planner guesses from your skills; set the ones you know.</p>
+    <div class="card" id="powers"></div>
+  </section>
+
+  <section>
+    <h2>Your gear and fights</h2>
+    <p class="note">These set how much each node is worth. Rough numbers from your character sheet are enough. Values are kept in this browser.</p>
+    <details><summary>Character stats from gear</summary><div class="adv" id="advGear"></div></details>
+    <details><summary>How often things happen in your fights</summary><div class="adv" id="advCond"></div></details>
+    <p><button id="reset">Reset all settings</button></p>
+  </section>
+
+  <section>
+    <h2>How the scoring works</h2>
+    <div class="card">
+      <p>Damage is scored as the product of separate buckets: all additive damage together (critical strike damage and vulnerable damage go in this bucket too), your main stat, the extra 1.5 times on critical strikes and 1.2 times against vulnerable enemies, attack speed, and every multiplier from legendary nodes and glyphs. Toughness is effective life: life divided by the share of damage that gets through armor, resistance, dodge, block and damage reduction, plus a small credit for healing, fortify and barrier. The planner scores the change in both as a percent, weights them by your focus slider, then walks the board taking whichever path gives the most value per point.</p>
+      <h3>From the game files</h3>
+      <ul class="plain">
+        <li>Board layouts, node stats, rare node thresholds, legendary node text and glyph values for all 8 classes, read from the Season 16 game data (build 3.3.0.74415).</li>
+        <li>Node values match the in-game values listed on d4guides.gg for the boards I checked.</li>
+        <li>Main stat, crit stat and resource stat for each class come from the class files.</li>
+      </ul>
+      <h3>Build list</h3>
+      <ul class="plain">
+        <li>The builds in the Build menu are the S and A tier endgame builds on egamersworld.com's Season 16 tier list, which draws on Maxroll's and Mobalytics' rankings. Each build only sets the damage type, range and skill chips; the planner still picks the boards, glyphs and nodes itself. Warlock and Paladin builds are marked when the list doesn't give their damage type or skills.</li>
+      </ul>
+      <h3>From Maxroll's guides</h3>
+      <ul class="plain">
+        <li>Main stat gives 0.1% damage per point. Critical strike damage and vulnerable damage are additive, crits deal a separate 1.5 times and vulnerable enemies take a separate 1.2 times (In-Depth Damage Guide).</li>
+        <li>Armor reaches its 85% cap at 9230 against level 100 enemies, and each 76 armor short of that costs 1%. Strength gives 1 armor, Intelligence 0.025% resistance and Dexterity 0.025% dodge per point (In-Depth Defense Guide).</li>
+        <li>Attack speed doesn't make Dance of Knives throw knives faster, but it raises the knives' damage, so it still counts for that build (Maxroll's Dance of Knives guide).</li>
+      </ul>
+      <h3>Estimates <span class="est">(marked in the page)</span></h3>
+      <ul class="plain">
+        <li>Crit chance from the crit stat (0.02% per point) and healing from Willpower (0.1% per point) use the long-standing values; Maxroll's guides don't list them. Maxroll's guides were written for earlier patches, so Season 16 may differ.</li>
+        <li>Armor below about 2770 is counted as giving no reduction, because the 1% per 76 armor line only describes armor near the cap.</li>
+        <li>Glyph range is counted in steps along rows and columns. Glyph values scale with level from the game's formula, and the legendary glyph bonus starts at level 50.</li>
+        <li>Rare node bonuses use the first attribute requirement listed for your class.</li>
+        <li>Legendary powers with conditions are scored by the uptime you set. A few powers have no number the planner can read (for example Spiney Skin and Prodigy's Tempo), so they score zero.</li>
+        <li>Board rotation and attachment are chosen to keep paths short; the game may allow layouts this doesn't try.</li>
+      </ul>
+      <p class="note">Sources: game data from the DiabloTools/d4data repository on GitHub; values checked against d4guides.gg; stat rules from Maxroll's In-Depth Damage Guide and In-Depth Defense Guide. Diablo IV is a trademark of Blizzard Entertainment; this planner is unofficial.</p>
+    </div>
+  </section>
+</div></main>
+
+<script src="engine.js"></script>
+<script>
+{
+const P = window.Paragon;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(v * 100 < 10 ? 1 : 0) + '%';
+const lnPct = d => pct(Math.exp(d) - 1);
+const KEY = 'd4-paragon-planner-v1';
+// Builds rated S or A tier for Season 16 on egamersworld.com (a list drawn from Maxroll and Mobalytics rankings).
+// Each sets only class, damage type, range and skill chips; the planner still picks boards, glyphs and nodes.
+// guess: true means the list names the build but not its damage type or skills, so these are my best reading.
+const BUILDS = [
+  { id: 'rog-dok-poison', cls: 'Rogue', tier: 'S', name: 'Dance of Knives, Poison Imbuement', element: 'Poison', range: 'melee', tags: ['core', 'imbuement', 'imbued', 'mobility', 'subterfuge', 'stealth'], powers: { Rogue_Legendary_012: 0 } },
+  { id: 'rog-dok-shadow', cls: 'Rogue', tier: 'S', name: 'Dance of Knives, Shadow Imbuement', element: 'Shadow', range: 'melee', tags: ['core', 'imbuement', 'imbued', 'mobility', 'subterfuge', 'stealth'], powers: { Rogue_Legendary_012: 0 } },
+  { id: 'rog-deathtrap', cls: 'Rogue', tier: 'S', name: 'Death Trap', element: 'Shadow', range: 'ranged', tags: ['trap', 'ultimate', 'imbuement', 'imbued'] },
+  { id: 'rog-rain', cls: 'Rogue', tier: 'A', name: 'Rain of Arrows', element: 'Physical', range: 'ranged', tags: ['ultimate', 'arrowstorm', 'marksman'] },
+  { id: 'rog-flurry', cls: 'Rogue', tier: 'A', name: 'Shadow Flurry', element: 'Shadow', range: 'melee', tags: ['core', 'cutthroat', 'imbuement', 'imbued'] },
+  { id: 'sor-ball', cls: 'Sorcerer', tier: 'S', name: 'Ball Lightning', element: 'Lightning', range: 'ranged', tags: ['cracklingenergy'] },
+  { id: 'sor-firewall', cls: 'Sorcerer', tier: 'S', name: 'Firewall', element: 'Fire', range: 'ranged', tags: ['mastery'] },
+  { id: 'sor-meteor', cls: 'Sorcerer', tier: 'A', name: 'Meteor', element: 'Fire', range: 'ranged', tags: ['mastery'] },
+  { id: 'sor-blizzard', cls: 'Sorcerer', tier: 'A', name: 'Blizzard', element: 'Cold', range: 'ranged', tags: ['mastery', 'chill', 'freeze'] },
+  { id: 'dru-trample', cls: 'Druid', tier: 'S', name: 'Trample', element: 'Physical', range: 'melee', tags: ['bear', 'shapeshift', 'shapeshifting'] },
+  { id: 'dru-lacerate', cls: 'Druid', tier: 'A', name: 'Lacerate', element: 'Physical', range: 'melee', tags: ['wolf', 'shapeshift', 'shapeshifting'] },
+  { id: 'dru-companion', cls: 'Druid', tier: 'A', name: 'Companion', element: 'Physical', range: 'melee', tags: ['companion', 'wolf'] },
+  { id: 'bar-ww', cls: 'Barbarian', tier: 'S', name: 'Whirlwind', element: 'Physical', range: 'melee', tags: ['berserk'] },
+  { id: 'bar-dswing', cls: 'Barbarian', tier: 'A', name: 'Double Swing', element: 'Physical', range: 'melee', tags: ['berserk'] },
+  { id: 'bar-flay', cls: 'Barbarian', tier: 'A', name: 'Flay', element: 'Physical', range: 'melee', tags: ['berserk', 'brawling'] },
+  { id: 'war-dread', cls: 'Warlock', tier: 'S', name: 'Dread Claws', element: 'Shadow', range: 'melee', tags: ['abyss'], guess: true },
+  { id: 'war-umbral', cls: 'Warlock', tier: 'A', name: 'Umbral Chains', element: 'Shadow', range: 'ranged', tags: ['abyss'], guess: true },
+  { id: 'pal-shield', cls: 'Paladin', tier: 'S', name: 'Shield Charge and Blessed Shield', element: 'Holy', range: 'melee', tags: ['juggernaut'], guess: true },
+  { id: 'pal-lance', cls: 'Paladin', tier: 'A', name: 'Divine Lance', element: 'Holy', range: 'melee', tags: ['zealot'], guess: true },
+  { id: 'pal-aura', cls: 'Paladin', tier: 'A', name: 'Auradin', element: 'Holy', range: 'melee', tags: [], guess: true },
+  { id: 'nec-bonespirit', cls: 'Necromancer', tier: 'A', name: 'Bone Spirit', element: 'Physical', range: 'ranged', tags: ['bone'] },
+  { id: 'nec-minion', cls: 'Necromancer', tier: 'A', name: 'Minion', element: 'Physical', range: 'ranged', tags: ['minion', 'summon', 'skeletonwarrior', 'skeletonmage', 'golem'] },
+  { id: 'spi-stinger', cls: 'Spiritborn', tier: 'A', name: 'Stinger', element: 'Poison', range: 'melee', tags: ['centipede'] },
+  { id: 'spi-razor', cls: 'Spiritborn', tier: 'A', name: 'Razor Wings', element: 'Physical', range: 'melee', tags: ['eagle'] },
+];
+const buildsFor = c => BUILDS.filter(b => b.cls === c);
+const buildById = id => BUILDS.find(b => b.id === id);
+const PRESETS = {};
+for (const c of Object.keys(window.Paragon.CLASSES)) PRESETS[c] = buildsFor(c)[0];
+function fromBuild(b) { return { build: b.id, element: b.element, range: b.range, tags: b.tags.slice(), weapons: [], boards: ['', '', '', ''], glyphs: ['', '', '', '', ''], powers: Object.assign({}, b.powers || {}), mine: [] }; }
+const GEAR = [
+  ['mainStat', 'Main stat from gear and levels', 900, 1, ''],
+  ['otherStat', 'Each other core stat from gear and levels', 300, 1, ''],
+  ['addGear', 'Additive damage from gear, %', 300, 100, ''],
+  ['critGear', 'Critical strike chance, %', 25, 100, ''],
+  ['cdGear', 'Critical strike damage from gear, %', 80, 100, ''],
+  ['vulnGear', 'Vulnerable damage from gear, %', 40, 100, ''],
+  ['asGear', 'Attack speed from gear, %', 15, 100, ''],
+  ['asWeight', 'How much attack speed matters to your build, %', 70, 100, ''],
+  ['mainPer', 'Damage per point of main stat, %', 0.1, 100, ''],
+  ['life', 'Maximum life (before Paragon)', 8000, 1, ''],
+  ['lifePctGear', 'Maximum life % from gear', 0, 100, ''],
+  ['armor', 'Armor', 6000, 1, ''],
+  ['armorCap', 'Armor needed for the 85% cap', 9230, 1, ''],
+  ['armorPer1', 'Armor short of the cap that costs 1% reduction', 76, 1, ''],
+  ['res', 'Resistance to all elements, %', 50, 100, ''],
+  ['resCap', 'Resistance cap, %', 70, 100, ''],
+  ['block', 'Block chance, %', 0, 100, ''],
+  ['blockDR', 'Damage blocked when you block, %', 20, 100, 'estimate'],
+  ['dodge', 'Dodge chance, %', 3, 100, ''],
+  ['physShare', 'Share of damage you take that is physical, %', 50, 100, ''],
+  ['wUtil', 'Value of cooldown, resource and speed nodes, %', 30, 100, ''],
+];
+const CONDS = [
+  ['elite', 'Damage dealt to elites and bosses'], ['cc', 'Enemies crowd controlled'], ['vuln', 'Enemies vulnerable'],
+  ['enemyHealthy', 'Enemies healthy (high life)'], ['enemyInjured', 'Enemies injured (low life)'], ['selfHealthy', 'You are healthy'],
+  ['fortified', 'You are fortified'], ['barrier', 'You have a barrier'], ['dot', 'Share of damage over time'],
+  ['overpower', 'Hits that overpower'], ['swap', 'Weapon swap bonus active'],
+];
+const UPT = [[1, 'Always'], [0.6, 'Often'], [0.3, 'Sometimes'], [0, 'Never']];
+
+let S = load();
+let glyphData = null, classData = {}, model = null, world = null, planRes = null, zoom = 1, editing = false;
+
+function defaults() {
+  const s = { pv: 3, cls: 'Rogue', wOff: 60, plevel: 0, spts: 0, glevel: 15, perClass: {}, cond: Object.assign({}, P.COND_DEFAULTS), gear: {} };
+  for (const g of GEAR) s.gear[g[0]] = g[2];
+  return s;
+}
+function load() {
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.cls) { if (x.pv !== 2 && x.pv !== 3) { x.cls = 'Rogue'; if (x.perClass) delete x.perClass.Rogue; } if (x.pv !== 3) { x.pv = 3; const r = x.perClass && x.perClass.Rogue; if (r && !r.build && r.element === 'Poison') r.build = 'rog-dok-poison'; } const d = defaults(); return Object.assign(d, x, { gear: Object.assign(d.gear, x.gear), cond: Object.assign(d.cond, x.cond) }); } } catch (e) {}
+  return defaults();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function pc() {
+  const c = S.cls; if (!S.perClass[c]) S.perClass[c] = fromBuild(PRESETS[c]);
+  return S.perClass[c];
+}
+
+async function getJSON(path) {
+  const r = await fetch(path); if (!r.ok) throw new Error(path + ' ' + r.status);
+  const total = +r.headers.get('Content-Length') || 0; const reader = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $('busy').textContent = `Loading game data… ${Math.round(got / 1024)} KB${total ? ' of ' + Math.round(total / 1024) + ' KB' : ''}`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+async function ensureData() {
+  if (!glyphData) glyphData = await getJSON('data/glyphs.json');
+  const f = P.CLASSES[S.cls].file; if (!classData[f]) classData[f] = await getJSON('data/' + f + '.json');
+  return classData[f];
+}
+
+// ---------- controls ----------
+function fillControls() {
+  { const cur = pc().build || ''; const bs = buildsFor(S.cls); const b = buildById(cur);
+    $('buildSel').innerHTML = (b ? '' : '<option value="">Your own setup</option>') + ['S', 'A'].map(t => `<optgroup label="${t} tier">` + bs.filter(x => x.tier === t).map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + '</optgroup>').join('');
+    $('presetNote').innerHTML = (b && b.guess ? 'The tier list names this build but not its damage type or skills, so check the chips below. ' : '') + '<button id="presetReset">Reset to this build</button>'; }
+  $('cls').innerHTML = Object.keys(P.CLASSES).map(c => `<option${c === S.cls ? ' selected' : ''}>${c}</option>`).join('');
+  const p = pc();
+  $('element').innerHTML = P.ELEMENTS.map(e => `<option${e === p.element ? ' selected' : ''}>${e}</option>`).join('');
+  $('range').value = p.range;
+  $('wOff').value = S.wOff; $('plevel').value = S.plevel; $('spts').value = S.spts; $('glevel').value = S.glevel;
+  wOffText();
+  const cd = classData[P.CLASSES[S.cls].file];
+  if (cd && glyphData) {
+    const voc = P.buildVocab(cd, glyphData, S.cls);
+    $('tags').innerHTML = voc.tags.map(t => `<button class="chip" data-t="${esc(t.key)}" aria-pressed="${p.tags.includes(t.key)}">${esc(t.label)}</button>`).join('');
+    $('weaponsBox').hidden = !voc.weapons.length;
+    $('weapons').innerHTML = voc.weapons.map(w => { const k = P.norm(w); return `<button class="chip" data-w="${esc(k)}" aria-pressed="${p.weapons.includes(k)}">${esc(w)}</button>`; }).join('');
+  }
+  const r = P.glyphRadius(S.glevel, glyphData ? glyphData.radiusLevels : [0, 0, 0, 25, 50]);
+  $('glyphNote').textContent = `Range ${r} at this level. Glyphs reach range 4 at level 25, range 5 at level 50, and gain a legendary bonus at level 50.`;
+  // advanced
+  const cls = P.CLASSES[S.cls];
+  $('advGear').innerHTML = GEAR.map(g => {
+    let lab = g[1]; if (g[0] === 'mainStat') lab = `${P.ATTRS[cls.main]} (your main stat) from gear and levels`;
+    return `<div><label for="g_${g[0]}">${esc(lab)}${g[4] ? ' <span class="est">estimate</span>' : ''}</label><input type="number" id="g_${g[0]}" data-g="${g[0]}" step="any" value="${S.gear[g[0]]}"></div>`;
+  }).join('');
+  $('advCond').innerHTML = CONDS.map(([k, l]) => `<div><label for="c_${k}">${esc(l)}: <span id="cv_${k}">${Math.round(S.cond[k] * 100)}%</span></label><input type="range" id="c_${k}" data-c="${k}" min="0" max="100" step="5" value="${Math.round(S.cond[k] * 100)}"></div>`).join('');
+}
+function wOffText() { $('wOffTxt').textContent = `${100 - S.wOff}% / ${S.wOff}%`; }
+
+let timer = null;
+function schedule(ms) { clearTimeout(timer); $('busy').textContent = 'Working out your plan…'; timer = setTimeout(compute, ms == null ? 250 : ms); }
+
+function settingsFor() {
+  const p = pc(), cls = P.CLASSES[S.cls], g = S.gear;
+  const attr = [g.otherStat, g.otherStat, g.otherStat, g.otherStat]; attr[cls.main] = g.mainStat;
+  return {
+    cls: S.cls, element: p.element, range: p.range, tags: p.tags, weapons: p.weapons, cond: S.cond,
+    glyphLevel: S.glevel, attr, mainPer: g.mainPer / 100, addGear: g.addGear / 100, critGear: g.critGear / 100, cdGear: g.cdGear / 100,
+    vulnGear: g.vulnGear / 100, asGear: g.asGear / 100, asWeight: g.asWeight / 100, armor: g.armor, armorCap: g.armorCap, armorPer1: g.armorPer1 || 76,
+    armorPctGear: 0, block: g.block / 100, blockDR: g.blockDR / 100, res: g.res / 100, resCap: g.resCap / 100, life: g.life,
+    lifePctGear: g.lifePctGear / 100, dodge: g.dodge / 100, physShare: g.physShare / 100, wOff: S.wOff / 100, wUtil: g.wUtil / 100,
+    powerUptime: p.powers,
+  };
+}
+
+// map stored marks (board id + original index) to world ids
+function origIndex(B, i) { const r = (i / P.N) | 0, c = i % P.N; let rr = r, cc = c; for (let t = 0; t < (4 - B.k) % 4; t++) { const x = rr; rr = cc; cc = P.N - 1 - x; } return rr * P.N + cc; }
+function worldIndex(B, oi) { const r = (oi / P.N) | 0, c = oi % P.N; let rr = r, cc = c; for (let t = 0; t < B.k; t++) { const x = rr; rr = cc; cc = P.N - 1 - x; } return rr * P.N + cc; }
+function mineWorld() {
+  const p = pc(); const out = [];
+  for (const [bid, oi] of p.mine) { const bi = world.boards.findIndex(B => B.b.id === bid); if (bi >= 0) out.push(bi * P.NN + worldIndex(world.boards[bi], oi)); }
+  return out;
+}
+
+async function compute() {
+  try {
+    const cd = await ensureData();
+    if (!$('tags').children.length) fillControls();
+    const p = pc();
+    model = new P.Model(cd, glyphData, settingsFor());
+    const rank = model.rankBoards();
+    const chosen = [];
+    for (const b of p.boards) if (b && !chosen.includes(b)) chosen.push(b);
+    for (const r of rank) { if (chosen.length >= 4) break; if (!chosen.includes(r.id)) chosen.push(r.id); }
+    // keep user picks in their slot order, fill the rest by rank
+    const order = p.boards.map((b, i) => b || null);
+    const auto = rank.map(r => r.id).filter(id => !p.boards.includes(id));
+    const finalIds = order.map(b => b || auto.shift());
+    world = new P.World(model, finalIds);
+    model.assignGlyphs(world, p.glyphs);
+    const pre = mineWorld();
+    planRes = model.plan(world, 342, pre);
+    planRes.rank = rank; planRes.ids = finalIds; planRes.preW = pre;
+    render();
+    $('busy').textContent = '';
+  } catch (e) {
+    console.error(e); $('busy').textContent = 'Something went wrong while planning: ' + e.message;
+  }
+}
+
+function have() { return Math.max(0, Math.min(342, (+S.plevel || 0) + (+S.spts || 0))); }
+
+// ---------- rendering ----------
+function render() {
+  renderStats(); renderNext(); renderMap(); renderSetup(); renderOrder(); renderPowers();
+}
+function renderStats() {
+  const pre = planRes.pre ? planRes.preW.filter(w => world.cost[w] > 0 && w !== world.startNode).length : 0;
+  const n = Math.max(0, have() - pre);
+  const now = model.evalAt(world, planRes.steps, n, planRes.preW).e;
+  const full = planRes.final, b = planRes.baseline;
+  const zero = model.evalAt(world, [], 0, []).e;
+  $('stats').innerHTML = [
+    [lnPct(now.dmg - zero.dmg), `damage from Paragon at ${have()} points`],
+    [lnPct(now.def - zero.def), 'toughness (effective life) now'],
+    [lnPct(full.dmg - zero.dmg), 'damage with all 342 points'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+}
+function preN() { return planRes.preW.filter(w => world.cost[w] > 0 && w !== world.startNode).length; }
+function stepsFrom() {
+  const pre = planRes.preW.filter(w => world.cost[w] > 0 && w !== world.startNode).length;
+  return Math.max(0, have() - pre);
+}
+function renderNext() {
+  const k = stepsFrom(); const list = planRes.steps.slice(k, k + 10);
+  if (!list.length) { $('next').innerHTML = `<li><span></span><span>Every point is planned. You have the full board.</span><span></span></li>`; return; }
+  $('next').innerHTML = list.map(st => {
+    const B = world.boards[(st.w / P.NN) | 0];
+    const goal = st.target ? '' : ` <span class="num">on the way to ${esc(world.label(st.goal))}</span>`;
+    return `<li><span class="num">${st.at + preN()}</span><span><b>${esc(world.label(st.w))}</b> <span class="num">· ${esc(B.b.name)} board</span>${goal}</span><span class="gain">${st.target ? lnPct(st.dDmg) + ' dmg' : ''}</span></li>`;
+  }).join('');
+}
+const COL = { normal: 'var(--n)', magic: 'var(--m)', rare: 'var(--r)', legendary: 'var(--l)', socket: 'var(--s)', gate: 'var(--g)', start: 'var(--bone)' };
+function renderMap() {
+  const svg = $('map'); const cs = 26;
+  let minR = 1e9, minC = 1e9, maxR = -1e9, maxC = -1e9;
+  for (const B of world.boards) { minR = Math.min(minR, B.R0); minC = Math.min(minC, B.C0); maxR = Math.max(maxR, B.R0 + 21); maxC = Math.max(maxC, B.C0 + 21); }
+  const Wd = (maxC - minC) * cs, Ht = (maxR - minR) * cs;
+  const k = stepsFrom();
+  const taken = new Set(planRes.preW), next = new Map();
+  taken.add(world.startNode);
+  planRes.steps.slice(0, k).forEach(s => taken.add(s.w));
+  for (let p = 1; p < world.boards.length; p++) { const B = world.boards[p]; if (taken.has(B.parent * P.NN + B.parentGate)) taken.add(p * P.NN + B.entry); }
+  planRes.steps.slice(k, k + 10).forEach((s, i) => next.set(s.w, i + 1));
+  const mine = new Set(planRes.preW);
+  const order = new Map(), base = preN();
+  planRes.steps.forEach(s => { if (!order.has(s.w)) order.set(s.w, s.at + base); });
+  let out = '';
+  world.boards.forEach((B, p) => {
+    const x0 = (B.C0 - minC) * cs, y0 = (B.R0 - minR) * cs;
+    out += `<rect x="${x0 + 2}" y="${y0 + 2}" width="${21 * cs - 4}" height="${21 * cs - 4}" rx="14" fill="#171110" stroke="#2c211d"/>`;
+    out += `<text x="${x0 + 14}" y="${y0 + 30}" fill="#a8998a" font-size="22" font-family="Cinzel,serif">${esc(B.b.name)}</text>`;
+    const S0 = world.sockets.find(s => s.p === p);
+    for (let i = 0; i < P.NN; i++) {
+      const id = B.grid[i]; if (!id) continue;
+      const w = p * P.NN + i, kind = world.info[w].k, r = (i / 21) | 0, c = i % 21;
+      const x = x0 + c * cs, y = y0 + r * cs;
+      if (S0 && world.inRadius(S0, w, S0.r)) out += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="#a76ae0" opacity=".13"/>`;
+      const big = kind === 'legendary' || kind === 'socket' || kind === 'rare';
+      const sz = big ? cs - 1 : cs - 3, off = (cs - sz) / 2;
+      const on = taken.has(w);
+      out += `<rect class="cell" data-w="${w}" x="${x + off}" y="${y + off}" width="${sz}" height="${sz}" rx="${kind === 'socket' ? sz / 2 : 3}" fill="${COL[kind]}" opacity="${on ? 1 : order.has(w) ? 0.6 : 0.25}"${mine.has(w) ? ' stroke="#fff" stroke-width="1.5"' : ''}><title>${esc(world.label(w))}</title></rect>`;
+      if (next.has(w)) out += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="none" stroke="#d1352a" stroke-width="3" rx="4" pointer-events="none"/>`;
+      if (order.has(w)) { const n = order.get(w); out += `<text x="${x + cs / 2}" y="${y + cs / 2}" class="pick" font-size="${n >= 100 ? 10.5 : 12.5}" pointer-events="none">${n}</text>`; }
+    }
+  });
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${Ht}`);
+  svg.style.width = Math.round(Wd * zoom) + 'px'; svg.style.height = Math.round(Ht * zoom) + 'px';
+  svg.innerHTML = out;
+  // scroll first next pick into view
+  const first = planRes.steps[k];
+  if (first) {
+    const B = world.boards[(first.w / P.NN) | 0], i = first.w % P.NN;
+    const x = ((B.C0 - minC) + (i % 21)) * cs * zoom, y = ((B.R0 - minR) + ((i / 21) | 0)) * cs * zoom, box = $('mapbox');
+    box.scrollLeft = Math.max(0, x - box.clientWidth / 2); box.scrollTop = Math.max(0, y - box.clientHeight / 2);
+  }
+}
+function renderSetup() {
+  const p = pc(); const rank = planRes.rank;
+  const boardOpts = (cur) => `<option value="">Automatic</option>` + rank.map(r => `<option value="${esc(r.id)}"${r.id === cur ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const glyphOpts = (cur) => `<option value="">Automatic</option>` + model.glyphs.map(g => `<option value="${esc(g.id)}"${g.id === cur ? ' selected' : ''}>${esc(g.name)}</option>`).join('');
+  const cards = world.boards.map((B, bi) => {
+    const S0 = world.sockets.find(s => s.p === bi);
+    const legId = B.b.grid.find(id => id && model.cd.nodes[id].k === 'legendary');
+    const leg = legId ? model.cd.nodes[legId] : null;
+    const g = S0 && S0.g;
+    const gtxt = g ? (g.conv[0] ? g.conv[0].text.replace(/\[\{GlyphAffixScalar\}\|[^\]]*\]/, (5 * g.conv[0].perPoint * 100).toFixed(1) + '%') : '') : '';
+    const where = bi === 0 ? 'Start board' : `Board ${bi + 1}, attached to ${esc(world.boards[B.parent].b.name)}`;
+    const sel = bi === 0 ? '' : `<label for="bsel${bi}">Board in this slot</label><select id="bsel${bi}" data-slot="${bi - 1}">${boardOpts(p.boards[bi - 1] || '')}</select>`;
+    const si = world.sockets.indexOf(S0);
+    return `<div class="bcard"><span class="k">${where}</span><h3>${esc(B.b.name)}</h3>
+      ${leg ? `<p><span class="leg">${esc(leg.name)}</span>: ${esc(leg.desc.replace(/%\[x\]/g, '%').replace(/\r?\n/g, ' '))}</p>` : '<p>No legendary node on this board.</p>'}
+      ${g ? `<p><span class="gly">Glyph: ${esc(g.name)}</span>. ${esc(gtxt)}${g.powerDesc ? ' With ' + (g.thr[0] ? g.thr[0].val + ' ' + P.ATTRS[g.thr[0].attr] : 'enough of the stat') + ' bought in range: ' + esc(g.powerDesc.replace(/%\[x\]/g, '%')) : ''}${g.leg && S.glevel >= 50 ? ' Legendary bonus is active at your glyph level.' : ''}</p>` : ''}
+      ${sel}${S0 ? `<label for="gsel${si}">Glyph in this socket</label><select id="gsel${si}" data-gslot="${si}">${glyphOpts(p.glyphs[si] || '')}</select>` : ''}</div>`;
+  });
+  $('setup').innerHTML = cards.join('');
+}
+function renderOrder() {
+  const rows = []; let grp = null;
+  for (const st of planRes.steps) {
+    if (!grp || grp.goal !== st.goal || grp.closed) { grp = { goal: st.goal, from: st.at, to: st.at, st }; rows.push(grp); }
+    grp.to = st.at; if (st.target) { grp.st = st; grp.closed = true; }
+  }
+  const off = preN();
+  $('order').tBodies[0].innerHTML = rows.map(g => {
+    const B = world.boards[(g.goal / P.NN) | 0];
+    const range = g.from === g.to ? `${g.from + off}` : `${g.from + off}–${g.to + off}`;
+    return `<tr><td class="n">${range}</td><td>${esc(B.b.name)}</td><td>${esc(world.label(g.goal))}</td><td class="n">${lnPct(g.st.dDmg)}</td><td class="n">${lnPct(g.st.dDef)}</td></tr>`;
+  }).join('');
+}
+function renderPowers() {
+  const p = pc(); const items = [];
+  world.boards.forEach(B => {
+    const legId = B.b.grid.find(id => id && model.cd.nodes[id].k === 'legendary'); if (!legId) return;
+    const x = model.nodeInfo(legId, 1); const n = model.cd.nodes[legId];
+    items.push({ id: legId, name: n.name, kind: 'Legendary node', desc: n.desc, u: x.puptime, scored: x.power.scored || !!x.power.dyn });
+  });
+  world.sockets.forEach(S0 => { if (S0.g && S0.g.powerDesc) items.push({ id: S0.g.id, name: S0.g.name, kind: 'Glyph bonus', desc: S0.g.powerDesc, u: S0.g.pu, scored: S0.g.power && S0.g.power.scored }); });
+  $('powers').innerHTML = items.map(it => {
+    const cur = p.powers[it.id];
+    const opts = UPT.map(([v, l]) => `<option value="${v}"${(cur != null ? cur : null) === v ? ' selected' : ''}>${l}</option>`).join('');
+    return `<div class="pw"><div><b>${esc(it.name)}</b> <span class="num">${esc(it.kind)}</span><p>${esc(String(it.desc).replace(/%\[x\]/g, '%').replace(/\r?\n/g, ' '))}${it.scored ? '' : ' <span class="est">Not scored: no number the planner can read.</span>'}</p></div>
+      <div><label for="pw_${esc(it.id)}">Active <span class="num">(guess: ${Math.round(it.u * 100)}%)</span></label><select id="pw_${esc(it.id)}" data-pw="${esc(it.id)}"><option value="">Planner's guess</option>${opts}</select></div></div>`;
+  }).join('') || '<p class="note">No powers on the chosen boards.</p>';
+}
+
+// ---------- events ----------
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'cls') { S.cls = t.value; save(); $('tags').innerHTML = ''; ensureData().then(() => { fillControls(); schedule(0); }); return; }
+  if (t.id === 'buildSel') { const b = buildById(t.value); if (!b) return; S.perClass[S.cls] = fromBuild(b); save(); $('tags').innerHTML = ''; fillControls(); schedule(0); return; }
+  if (t.id === 'element') { pc().element = t.value; }
+  else if (t.id === 'range') { pc().range = t.value; }
+  else if (t.id === 'plevel' || t.id === 'spts') { S[t.id] = Math.max(0, Math.min(t.id === 'plevel' ? 300 : 42, Math.round(+t.value || 0))); t.value = S[t.id]; save(); renderStats(); renderNext(); renderMap(); renderOrder(); return; }
+  else if (t.id === 'glevel') { S.glevel = Math.max(1, Math.min(150, Math.round(+t.value || 1))); t.value = S.glevel; fillControls(); }
+  else if (t.dataset.g) { S.gear[t.dataset.g] = +t.value || 0; }
+  else if (t.dataset.slot != null) { pc().boards[+t.dataset.slot] = t.value; pc().mine = []; }
+  else if (t.dataset.gslot != null) { pc().glyphs[+t.dataset.gslot] = t.value; }
+  else if (t.dataset.pw) { if (t.value === '') delete pc().powers[t.dataset.pw]; else pc().powers[t.dataset.pw] = +t.value; }
+  else return;
+  save(); schedule();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'wOff') { S.wOff = +t.value; wOffText(); save(); schedule(400); }
+  else if (t.dataset.c) { S.cond[t.dataset.c] = +t.value / 100; $('cv_' + t.dataset.c).textContent = t.value + '%'; save(); schedule(500); }
+});
+$('presetNote').addEventListener('click', e => {
+  if (!e.target.closest('#presetReset')) return;
+  const b = buildById(pc().build) || PRESETS[S.cls]; S.perClass[S.cls] = fromBuild(b); save(); $('tags').innerHTML = ''; fillControls(); schedule(0);
+});
+$('tags').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b) return; const p = pc(); const k = b.dataset.t;
+  const on = !p.tags.includes(k); if (on) p.tags.push(k); else p.tags = p.tags.filter(x => x !== k);
+  b.setAttribute('aria-pressed', on); save(); schedule();
+});
+$('weapons').addEventListener('click', e => {
+  const b = e.target.closest('[data-w]'); if (!b) return; const p = pc(); const k = b.dataset.w;
+  const on = !p.weapons.includes(k); if (on) p.weapons.push(k); else p.weapons = p.weapons.filter(x => x !== k);
+  b.setAttribute('aria-pressed', on); save(); schedule();
+});
+$('zoomIn').onclick = () => { zoom = Math.min(3, zoom * 1.25); renderMap(); };
+$('zoomOut').onclick = () => { zoom = Math.max(0.25, zoom / 1.25); renderMap(); };
+$('editBtn').onclick = () => { editing = !editing; $('editBtn').setAttribute('aria-pressed', editing); $('editNote').hidden = !editing; };
+$('map').addEventListener('click', e => {
+  if (!editing) return; const c = e.target.closest('[data-w]'); if (!c) return;
+  const w = +c.dataset.w; const bi = (w / P.NN) | 0, B = world.boards[bi]; const oi = origIndex(B, w % P.NN);
+  const p = pc(); const ix = p.mine.findIndex(([b, o]) => b === B.b.id && o === oi);
+  if (ix >= 0) p.mine.splice(ix, 1); else p.mine.push([B.b.id, oi]);
+  save();
+  if (ix >= 0) { c.removeAttribute('stroke'); c.setAttribute('opacity', .32); } else { c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 1.5); c.setAttribute('opacity', 1); }
+});
+$('replan').onclick = () => schedule(0);
+$('clearMine').onclick = () => { pc().mine = []; save(); schedule(0); };
+$('reset').onclick = () => { S = defaults(); save(); fillControls(); schedule(0); };
+
+fillControls();
+schedule(0);
+}
+</script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>

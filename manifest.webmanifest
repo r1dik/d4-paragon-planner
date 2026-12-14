@@ -1,0 +1,14 @@
+{
+  "name": "Diablo 4 Paragon Planner",
+  "short_name": "Paragon",
+  "description": "Plans Paragon boards, glyphs and the point-by-point pick order for every Diablo 4 class.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120d0c",
+  "theme_color": "#120d0c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
