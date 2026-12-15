@@ -113,8 +113,9 @@ ul.plain{margin:6px 0;padding-left:20px}
       <div class="split"><span>Toughness</span><span id="wOffTxt"></span><span>Damage</span></div>
       <div class="row2">
         <div><label for="plevel">Paragon level</label><input type="number" id="plevel" min="0" max="300" inputmode="numeric"></div>
-        <div><label for="spts">Season rank points</label><input type="number" id="spts" min="0" max="42" inputmode="numeric"></div>
+        <div><label for="spts">Season rank points</label><input type="number" id="spts" min="0" max="42" inputmode="numeric" aria-describedby="sptsNote"></div>
       </div>
+      <p class="note" id="sptsNote">Season 16 ranks give up to 42 Paragon points. On Eternal, enter your Renown points here instead (up to 12).</p>
       <label for="glevel">Glyph level (all glyphs)</label>
       <input type="number" id="glevel" min="1" max="150" inputmode="numeric">
       <p class="note" id="glyphNote"></p>

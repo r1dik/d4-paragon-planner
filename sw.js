@@ -1,6 +1,6 @@
 // Network first: every visit gets the newest planner and game data when online,
 // and the last copy still opens offline.
-const VERSION = '1797299239';
+const VERSION = '1797299838';
 const CACHE = 'paragon-planner-' + VERSION;
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
