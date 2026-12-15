@@ -43,6 +43,7 @@ button[aria-pressed=true]{background:var(--bone);color:#1a1210}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 #mapbox{overflow:auto;max-height:66vh;border-radius:8px;background:#0c0908;border:1px solid var(--line);cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#pagepicks,.pagepicks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#pickRange{font-weight:700;min-width:9em;text-align:center}
 #mapbox.dragging{cursor:grabbing;user-select:none}
 #map{display:block}
 #map .cell{cursor:pointer}
@@ -129,7 +130,10 @@ ul.plain{margin:6px 0;padding-left:20px}
       <ol class="next" id="next"></ol>
       <div class="maptools">
         <div class="legend">
-          <span><i style="background:var(--n)"></i>Normal</span><span><i style="background:var(--m)"></i>Magic</span><span><i style="background:var(--r)"></i>Rare</span><span><i style="background:var(--l)"></i>Legendary</span><span><i style="background:var(--s)"></i>Glyph socket</span><span><i style="background:var(--g)"></i>Gate</span><span><i style="background:none;border:2px solid var(--red)"></i>Next picks</span><span>Numbers show the order to take each node</span><span>Drag to move, scroll or pinch to zoom</span>
+          <span><i style="background:var(--n)"></i>Normal</span><span><i style="background:var(--m)"></i>Magic</span><span><i style="background:var(--r)"></i>Rare</span><span><i style="background:var(--l)"></i>Legendary</span><span><i style="background:var(--s)"></i>Glyph socket</span><span><i style="background:var(--g)"></i>Gate</span><span><i style="background:none;border:2px solid var(--red)"></i>The 10 picks listed</span><span>Numbers show the order to take each node</span><span>Drag to move, scroll or pinch to zoom</span>
+        </div>
+        <div class="pagepicks" role="group" aria-label="Step through the pick order">
+          <button id="prev10">◀ Back 10</button><span id="pickRange" aria-live="polite"></span><button id="next10" class="primary">Next 10 ▶</button><button id="myLevel" hidden>Back to my level</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
@@ -276,7 +280,7 @@ const CONDS = [
 const UPT = [[1, 'Always'], [0.6, 'Often'], [0.3, 'Sometimes'], [0, 'Never']];
 
 let S = load();
-let glyphData = null, classData = {}, model = null, world = null, planRes = null, zoom = 1, editing = false, mapW = 0, mapH = 0;
+let glyphData = null, classData = {}, model = null, world = null, planRes = null, zoom = 1, editing = false, mapW = 0, mapH = 0, viewK = null;
 
 function defaults() {
   const s = { pv: 3, cls: 'Rogue', wOff: 60, plevel: 0, spts: 0, glevel: 15, perClass: {}, cond: Object.assign({}, P.COND_DEFAULTS), gear: {} };
@@ -390,7 +394,7 @@ function have() { return Math.max(0, Math.min(342, (+S.plevel || 0) + (+S.spts |
 
 // ---------- rendering ----------
 function render() {
-  renderStats(); renderNext(); renderMap(); renderSetup(); renderOrder(); renderPowers();
+  viewK = null; renderStats(); renderNext(); renderMap(); renderSetup(); renderOrder(); renderPowers();
 }
 function renderStats() {
   const pre = planRes.pre ? planRes.preW.filter(w => world.cost[w] > 0 && w !== world.startNode).length : 0;
@@ -409,8 +413,19 @@ function stepsFrom() {
   const pre = planRes.preW.filter(w => world.cost[w] > 0 && w !== world.startNode).length;
   return Math.max(0, have() - pre);
 }
+// Which step the list and map show from: your level, or wherever Next 10 / Back 10 moved it
+function viewFrom() { return viewK == null ? stepsFrom() : Math.max(0, Math.min(viewK, planRes.steps.length - 1)); }
+function renderPickRange() {
+  const n = planRes.steps.length, k = viewFrom(), base = preN();
+  const a = k + 1 + base, b = Math.min(k + 10, n) + base;
+  $('pickRange').textContent = n && k < n ? `Picks ${a} to ${b}` : 'All picks done';
+  $('prev10').disabled = k <= 0; $('next10').disabled = k + 10 >= n;
+  $('myLevel').hidden = viewK == null || viewFrom() === stepsFrom();
+}
+function showPicks(k) { viewK = k; renderNext(); renderMap(); }
 function renderNext() {
-  const k = stepsFrom(); const list = planRes.steps.slice(k, k + 10);
+  renderPickRange();
+  const k = viewFrom(); const list = planRes.steps.slice(k, k + 10);
   if (!list.length) { $('next').innerHTML = `<li><span></span><span>Every point is planned. You have the full board.</span><span></span></li>`; return; }
   $('next').innerHTML = list.map(st => {
     const B = world.boards[(st.w / P.NN) | 0];
@@ -424,7 +439,7 @@ function renderMap() {
   let minR = 1e9, minC = 1e9, maxR = -1e9, maxC = -1e9;
   for (const B of world.boards) { minR = Math.min(minR, B.R0); minC = Math.min(minC, B.C0); maxR = Math.max(maxR, B.R0 + 21); maxC = Math.max(maxC, B.C0 + 21); }
   const Wd = (maxC - minC) * cs, Ht = (maxR - minR) * cs;
-  const k = stepsFrom();
+  const k = viewFrom();
   const taken = new Set(planRes.preW), next = new Map();
   taken.add(world.startNode);
   planRes.steps.slice(0, k).forEach(s => taken.add(s.w));
@@ -519,7 +534,7 @@ document.addEventListener('change', e => {
   if (t.id === 'buildSel') { const b = buildById(t.value); if (!b) return; S.perClass[S.cls] = fromBuild(b); save(); $('tags').innerHTML = ''; fillControls(); schedule(0); return; }
   if (t.id === 'element') { pc().element = t.value; }
   else if (t.id === 'range') { pc().range = t.value; }
-  else if (t.id === 'plevel' || t.id === 'spts') { S[t.id] = Math.max(0, Math.min(t.id === 'plevel' ? 300 : 42, Math.round(+t.value || 0))); t.value = S[t.id]; save(); renderStats(); renderNext(); renderMap(); renderOrder(); return; }
+  else if (t.id === 'plevel' || t.id === 'spts') { S[t.id] = Math.max(0, Math.min(t.id === 'plevel' ? 300 : 42, Math.round(+t.value || 0))); t.value = S[t.id]; viewK = null; save(); renderStats(); renderNext(); renderMap(); renderOrder(); return; }
   else if (t.id === 'glevel') { S.glevel = Math.max(1, Math.min(150, Math.round(+t.value || 1))); t.value = S.glevel; fillControls(); }
   else if (t.dataset.g) { S.gear[t.dataset.g] = +t.value || 0; }
   else if (t.dataset.slot != null) { pc().boards[+t.dataset.slot] = t.value; pc().mine = []; }
@@ -557,6 +572,18 @@ function setZoom(z, cx, cy) {
   svg.style.width = Math.round(mapW * zoom) + 'px'; svg.style.height = Math.round(mapH * zoom) + 'px';
   box.scrollLeft = px * zoom - cx; box.scrollTop = py * zoom - cy;
 }
+// Step through the pick order in groups of ten (1 to 10, 11 to 20, ...)
+$('next10').onclick = () => {
+  const base = preN(), first = viewFrom() + 1 + base;
+  const start = Math.floor((first - 1) / 10) * 10 + 11;
+  if (start - 1 - base < planRes.steps.length) showPicks(start - 1 - base);
+};
+$('prev10').onclick = () => {
+  const base = preN(), first = viewFrom() + 1 + base;
+  let start = Math.floor((first - 1) / 10) * 10 + 1; if (start === first) start -= 10;
+  showPicks(Math.max(0, start - 1 - base));
+};
+$('myLevel').onclick = () => { viewK = null; renderNext(); renderMap(); };
 $('zoomIn').onclick = () => setZoom(zoom * 1.25);
 $('zoomOut').onclick = () => setZoom(zoom / 1.25);
 (() => {
