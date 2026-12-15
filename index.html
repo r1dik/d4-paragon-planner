@@ -42,7 +42,8 @@ button[aria-pressed=true]{background:var(--bone);color:#1a1210}
 .maptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-#mapbox{overflow:auto;max-height:66vh;border-radius:8px;background:#0c0908;border:1px solid var(--line)}
+#mapbox{overflow:auto;max-height:66vh;border-radius:8px;background:#0c0908;border:1px solid var(--line);cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#mapbox.dragging{cursor:grabbing;user-select:none}
 #map{display:block}
 #map .cell{cursor:pointer}
 #map .pick{fill:#fff;stroke:#0c0908;stroke-width:3px;paint-order:stroke;font-family:'Alegreya Sans',sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
@@ -127,7 +128,7 @@ ul.plain{margin:6px 0;padding-left:20px}
       <ol class="next" id="next"></ol>
       <div class="maptools">
         <div class="legend">
-          <span><i style="background:var(--n)"></i>Normal</span><span><i style="background:var(--m)"></i>Magic</span><span><i style="background:var(--r)"></i>Rare</span><span><i style="background:var(--l)"></i>Legendary</span><span><i style="background:var(--s)"></i>Glyph socket</span><span><i style="background:var(--g)"></i>Gate</span><span><i style="background:none;border:2px solid var(--red)"></i>Next picks</span><span>Numbers show the order to take each node</span>
+          <span><i style="background:var(--n)"></i>Normal</span><span><i style="background:var(--m)"></i>Magic</span><span><i style="background:var(--r)"></i>Rare</span><span><i style="background:var(--l)"></i>Legendary</span><span><i style="background:var(--s)"></i>Glyph socket</span><span><i style="background:var(--g)"></i>Gate</span><span><i style="background:none;border:2px solid var(--red)"></i>Next picks</span><span>Numbers show the order to take each node</span><span>Drag to move, scroll or pinch to zoom</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
@@ -274,7 +275,7 @@ const CONDS = [
 const UPT = [[1, 'Always'], [0.6, 'Often'], [0.3, 'Sometimes'], [0, 'Never']];
 
 let S = load();
-let glyphData = null, classData = {}, model = null, world = null, planRes = null, zoom = 1, editing = false;
+let glyphData = null, classData = {}, model = null, world = null, planRes = null, zoom = 1, editing = false, mapW = 0, mapH = 0;
 
 function defaults() {
   const s = { pv: 3, cls: 'Rogue', wOff: 60, plevel: 0, spts: 0, glevel: 15, perClass: {}, cond: Object.assign({}, P.COND_DEFAULTS), gear: {} };
@@ -450,7 +451,7 @@ function renderMap() {
       if (order.has(w)) { const n = order.get(w); out += `<text x="${x + cs / 2}" y="${y + cs / 2}" class="pick" font-size="${n >= 100 ? 10.5 : 12.5}" pointer-events="none">${n}</text>`; }
     }
   });
-  svg.setAttribute('viewBox', `0 0 ${Wd} ${Ht}`);
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${Ht}`); mapW = Wd; mapH = Ht;
   svg.style.width = Math.round(Wd * zoom) + 'px'; svg.style.height = Math.round(Ht * zoom) + 'px';
   svg.innerHTML = out;
   // scroll first next pick into view
@@ -545,8 +546,64 @@ $('weapons').addEventListener('click', e => {
   const on = !p.weapons.includes(k); if (on) p.weapons.push(k); else p.weapons = p.weapons.filter(x => x !== k);
   b.setAttribute('aria-pressed', on); save(); schedule();
 });
-$('zoomIn').onclick = () => { zoom = Math.min(3, zoom * 1.25); renderMap(); };
-$('zoomOut').onclick = () => { zoom = Math.max(0.25, zoom / 1.25); renderMap(); };
+// Zoom around a point (cx, cy in pixels from the map box's top left), keeping that spot under the cursor
+function setZoom(z, cx, cy) {
+  const box = $('mapbox'), svg = $('map');
+  z = Math.max(0.25, Math.min(3, z)); if (!mapW || z === zoom) return;
+  if (cx == null) { cx = box.clientWidth / 2; cy = box.clientHeight / 2; }
+  const px = (box.scrollLeft + cx) / zoom, py = (box.scrollTop + cy) / zoom;
+  zoom = z;
+  svg.style.width = Math.round(mapW * zoom) + 'px'; svg.style.height = Math.round(mapH * zoom) + 'px';
+  box.scrollLeft = px * zoom - cx; box.scrollTop = py * zoom - cy;
+}
+$('zoomIn').onclick = () => setZoom(zoom * 1.25);
+$('zoomOut').onclick = () => setZoom(zoom / 1.25);
+(() => {
+  const box = $('mapbox'); let drag = null, swallowClick = false;
+  const rel = (x, y) => { const r = box.getBoundingClientRect(); return [x - r.left - box.clientLeft, y - r.top - box.clientTop]; };
+  // Scroll wheel (and trackpad pinch) zooms toward the cursor
+  box.addEventListener('wheel', e => {
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    const [cx, cy] = rel(e.clientX, e.clientY);
+    setZoom(zoom * Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0015), cx, cy);
+  }, { passive: false });
+  // Click and hold to drag with a mouse or pen; touch keeps the browser's own one-finger scrolling
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: box.scrollLeft, st: box.scrollTop, moved: false };
+  });
+  box.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    if (!drag.moved) { drag.moved = true; box.classList.add('dragging'); try { box.setPointerCapture(drag.id); } catch (_) {} }
+    box.scrollLeft = drag.sl - dx; box.scrollTop = drag.st - dy; e.preventDefault();
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) swallowClick = true;
+    box.classList.remove('dragging'); drag = null;
+    setTimeout(() => { swallowClick = false; }, 0);
+  };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  // A drag that ends over a node should not mark it
+  box.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  box.addEventListener('dragstart', e => e.preventDefault());
+  // Two-finger pinch on phones and tablets
+  let pinch = null;
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { d: gap(e.touches), z: zoom }; }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [cx, cy] = rel(...mid(e.touches));
+    setZoom(pinch.z * gap(e.touches) / pinch.d, cx, cy);
+  }, { passive: false });
+  box.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+  box.addEventListener('touchcancel', () => { pinch = null; });
+})();
 $('editBtn').onclick = () => { editing = !editing; $('editBtn').setAttribute('aria-pressed', editing); $('editNote').hidden = !editing; };
 $('map').addEventListener('click', e => {
   if (!editing) return; const c = e.target.closest('[data-w]'); if (!c) return;
