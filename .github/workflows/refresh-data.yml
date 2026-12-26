@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -17,13 +18,15 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse https://github.com/DiabloTools/d4data.git ../d4data
           cd ../d4data
           git sparse-checkout set --no-cone \
-            /buildVersion.txt /json/base/meta/Global/ /json/base/meta/PlayerClass/ \
+            /buildVersion.txt /json/base/CoreTOC.dat.json /json/base/meta/Global/ /json/base/meta/PlayerClass/ \
             /json/base/meta/ParagonBoard/ /json/base/meta/ParagonNode/ /json/base/meta/ParagonGlyph/ \
             /json/base/meta/ParagonGlyphAffix/ /json/base/meta/ParagonThreshold/ '/json/base/meta/Power/*aragon*' \
             /json/base/meta/GameBalance/ /json/enUS_Text/meta/StringList/
       - name: Rebuild the planner data
         run: python3 -I scripts/extract.py ../d4data data
       - name: Commit if the data changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- data; then echo "No change"; exit 0; fi
           sed -i "s/const VERSION = '[^']*';/const VERSION = '$(date +%s)';/" sw.js
@@ -32,3 +35,5 @@ jobs:
           git add data sw.js
           git commit -m "Refresh Paragon data to game build $(cat ../d4data/buildVersion.txt)"
           git push
+          # A push made by this job doesn't republish GitHub Pages by itself, so ask for it.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
