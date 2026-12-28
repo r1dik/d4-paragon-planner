@@ -92,7 +92,7 @@ ul.plain{margin:6px 0;padding-left:20px}
     <h1>Paragon planner</h1>
     <p class="sub">Damage and toughness scoring for every Paragon node, with a pick order as you level.</p>
   </div>
-  <div><span class="badge">Season 16 · patch 3.3.0</span></div>
+  <div><span class="badge">Season 16 · patch <span id="patchNo">3.3.1</span></span></div>
 </div></header>
 <main><div class="wrap">
   <div class="hero">
@@ -177,7 +177,7 @@ ul.plain{margin:6px 0;padding-left:20px}
       <p>Damage is scored as the product of separate buckets: all additive damage together (critical strike damage and vulnerable damage go in this bucket too), your main stat, the extra 1.5 times on critical strikes and 1.2 times against vulnerable enemies, attack speed, and every multiplier from legendary nodes and glyphs. Toughness is effective life: life divided by the share of damage that gets through armor, resistance, dodge, block and damage reduction, plus a small credit for healing, fortify and barrier. The planner scores the change in both as a percent, weights them by your focus slider, then walks the board taking whichever path gives the most value per point.</p>
       <h3>From the game files</h3>
       <ul class="plain">
-        <li>Board layouts, node stats, rare node thresholds, legendary node text and glyph values for all 8 classes, read from the Season 16 game data (build 3.3.0.74415).</li>
+        <li>Board layouts, node stats, rare node thresholds, legendary node text and glyph values for all 8 classes, read from the Season 16 game data (build <span id="buildNo">3.3.1.74542</span>).</li>
         <li>Node values match the in-game values listed on d4guides.gg for the boards I checked.</li>
         <li>Main stat, crit stat and resource stat for each class come from the class files.</li>
       </ul>
@@ -304,7 +304,11 @@ async function getJSON(path) {
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }
 async function ensureData() {
-  if (!glyphData) glyphData = await getJSON('data/glyphs.json');
+  if (!glyphData) {
+    glyphData = await getJSON('data/glyphs.json');
+    const b = glyphData.build; // set by the weekly refresh
+    if (/^\d+(\.\d+){3}$/.test(b)) { $('patchNo').textContent = b.split('.').slice(0, 3).join('.'); $('buildNo').textContent = b; }
+  }
   const f = P.CLASSES[S.cls].file; if (!classData[f]) classData[f] = await getJSON('data/' + f + '.json');
   return classData[f];
 }
